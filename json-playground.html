@@ -1,0 +1,507 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>JSON Toolkit — Native (Dark/Light)</title>
+<style>
+  :root{
+    --bg:#121212; --panel:#1e1e1e; --text:#e0e0e0; --muted:#9aa4b2; --accent:#90caf9;
+    --success:#66bb6a; --danger:#ef5350; --border:#2b2b2b;
+  }
+  [data-theme="light"]{
+    --bg:#f6f8fb; --panel:#ffffff; --text:#111827; --muted:#5b6b77; --accent:#1565c0;
+    --success:#2e7d32; --danger:#c62828; --border:#e6e9ee;
+  }
+
+  html,body{height:100%; margin:0; background:var(--bg); color:var(--text); font-family:Inter,Segoe UI,Roboto,Helvetica,Arial,sans-serif;}
+  .wrap{max-width:1100px;margin:18px auto;padding:18px;}
+  header{display:flex;gap:12px;align-items:center;justify-content:space-between}
+  h1{font-size:18px;margin:0;color:var(--accent)}
+  .controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  button{background:var(--panel);color:var(--text);border:1px solid var(--border);padding:8px 10px;border-radius:6px;cursor:pointer}
+  button.primary{background:linear-gradient(90deg,var(--accent),#4fc3f7);color:#fff;border:0}
+  button.ghost{background:transparent;border:1px dashed var(--border)}
+  .group{display:flex;gap:8px;align-items:center}
+  label.small{font-size:12px;color:var(--muted);margin-right:6px}
+
+  .grid{display:grid;grid-template-columns:1fr 460px;gap:12px;margin-top:14px}
+  textarea,input[type="text"]{width:100%;box-sizing:border-box;padding:12px;border-radius:6px;border:1px solid var(--border);background:var(--panel);color:var(--text);font-family:Consolas,monospace;font-size:13px}
+  textarea#input{height:360px;resize:vertical}
+  pre#output{height:360px;overflow:auto;background:var(--panel);padding:12px;border-radius:6px;border:1px solid var(--border);white-space:pre-wrap;font-family:Consolas,monospace;font-size:13px}
+  .right-col{display:flex;flex-direction:column;gap:10px}
+  .meta{display:flex;gap:8px;align-items:center;justify-content:space-between}
+  .small-muted{font-size:12px;color:var(--muted)}
+  .row{display:flex;gap:8px;align-items:center}
+  .file-row{display:flex;gap:8px;align-items:center;margin-top:6px}
+
+  /* Syntax highlight spans */
+  .tok-key{color:#ffd580} /* key */
+  .tok-str{color:#b7f; }   /* string */
+  .tok-num{color:#7fffd4}  /* number */
+  .tok-bool{color:#66bb6a} /* true/false */
+  .tok-null{color:#ef9a9a}  /* null */
+  .tree{background:var(--panel);border:1px solid var(--border);padding:10px;border-radius:6px;max-height:360px;overflow:auto}
+  .node{font-family:Consolas,monospace;font-size:13px;line-height:1.5}
+  .node .key{color:var(--muted);margin-right:6px}
+  .toggle{cursor:pointer;display:inline-block;width:16px;text-align:center;margin-right:6px;color:var(--muted)}
+  .leaf .val{margin-left:22px}
+  .controls-bottom{display:flex;gap:8px;flex-wrap:wrap}
+  .note{font-size:12px;color:var(--muted)}
+  .flex-between{display:flex;justify-content:space-between;align-items:center;gap:12px}
+  .danger{color:var(--danger)}
+  .success{color:var(--success)}
+  .hidden{display:none}
+  /* responsive */
+  @media (max-width: 980px){
+    .grid{grid-template-columns:1fr; }
+    .right-col{order:2}
+  }
+</style>
+</head>
+<body data-theme="dark">
+<div class="wrap">
+  <header>
+    <h1>JSON Toolkit — Native (Dark Mode)</h1>
+    <div class="controls">
+      <div class="group">
+        <label class="small">Theme</label>
+        <button id="btnToggleTheme">Light</button>
+      </div>
+
+      <div class="group">
+        <button id="btnBeaut" title="Beautify / pretty print">Beautify</button>
+        <button id="btnMinify" title="Minify / Compact">Minify</button>
+        <button id="btnUnescape" title="Unescape JSON string">Unescape</button>
+        <button id="btnTree" title="Show tree view">Tree View</button>
+      </div>
+
+      <div class="group">
+        <button id="btnCopy" title="Copy output">Copy</button>
+        <button id="btnDownload" class="primary" title="Download JSON">Download .json</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="grid">
+    <div>
+      <div class="meta">
+        <div class="small-muted">Input JSON / Escaped JSON (paste here)</div>
+        <div class="row small-muted">
+          <span>Auto-format on paste</span>
+        </div>
+      </div>
+
+      <textarea id="input" placeholder='Paste JSON or escaped JSON here...'></textarea>
+
+      <div class="file-row">
+        <input type="file" id="fileInput" accept=".json"/>
+        <button id="btnLoadUploaded">Load uploaded file (session)</button>
+        <div class="note">or drag & drop JSON into the input</div>
+      </div>
+
+      <div style="margin-top:10px" class="controls-bottom">
+        <button id="btnParse" title="Parse & display output">Parse</button>
+        <button id="btnClear">Clear</button>
+        <div class="note" id="status"></div>
+      </div>
+    </div>
+
+    <div class="right-col">
+      <div class="flex-between">
+        <div class="small-muted">Output (beautified / tree / syntax)</div>
+        <div class="row">
+          <label class="small">Mode</label>
+          <select id="outputMode">
+            <option value="beauty">Beautify</option>
+            <option value="minify">Minify</option>
+            <option value="syntax">Syntax Highlight</option>
+            <option value="tree">Tree View</option>
+          </select>
+        </div>
+      </div>
+
+      <pre id="output" tabindex="0" aria-label="JSON output"></pre>
+
+      <div class="tree hidden" id="treeContainer"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ---------------------
+ Utilities
+----------------------*/
+const inputEl = document.getElementById('input');
+const outputEl = document.getElementById('output');
+const treeEl = document.getElementById('treeContainer');
+const statusEl = document.getElementById('status');
+const themeBtn = document.getElementById('btnToggleTheme');
+const outMode = document.getElementById('outputMode');
+
+const uploadedFileUrl = '/mnt/data/demosatudata.json'; // <-- file you uploaded in session (local path)
+
+/* theme */
+function setTheme(isLight){
+  document.body.setAttribute('data-theme', isLight ? 'light' : 'dark');
+  themeBtn.textContent = isLight ? 'Dark' : 'Light';
+}
+let initialLight = false;
+setTheme(initialLight);
+
+/* safe JSON parse with fallback for strings */
+function tryParseJsonLoose(text){
+  if (text === null || text === undefined) return { ok:false, err:'empty' };
+  // If text looks like an escaped JSON string: starts with \" or {\" or begins with "{"... try to unescape
+  let t = text.trim();
+
+  // If it's quoted string containing JSON: "{"..."}" or starts with {\ or {"\"...
+  // Common patterns: the whole payload is a JSON string (escaped) like "{\"a\":1}", or it is double-escaped.
+  try {
+    // 1) try direct parse
+    return { ok:true, obj: JSON.parse(t) };
+  } catch(e){ /* ignore */ }
+
+  // 2) try unescape common escapes and parse
+  try {
+    // Replace common escaped sequences, but carefully:
+    // Many inputs are like: "{\"a\":\"b\"}" (with surrounding quotes and escaped inner quotes)
+    // If starts and ends with double quote and contains backslash sequences, remove outer quotes and unescape.
+    if ((t.startsWith('"') && t.endsWith('"')) || (t.startsWith("'") && t.endsWith("'"))){
+      const quote = t[0];
+      let inner = t.slice(1,-1);
+      // Convert escaped sequences
+      inner = inner.replace(/\\r/g, '\r').replace(/\\n/g, '\n').replace(/\\t/g, '\t');
+      // Replace escaped quotes
+      inner = inner.replace(/\\"/g, '"').replace(/\\'/g, "'");
+      // Replace double-escaped backslashes
+      inner = inner.replace(/\\\\/g, '\\');
+      try { return { ok:true, obj: JSON.parse(inner) }; } catch(e2) { /* pass */ }
+    }
+
+    // 3) simple heuristic: remove backslashes before quotes and parse
+    let un = t.replace(/\\"/g, '"').replace(/\\n/g, '\n').replace(/\\r/g, '\r').replace(/\\\\/g, '\\');
+    // sometimes metadata.data_size is string but model expects number - but JSON.parse will accept string form
+    return { ok:true, obj: JSON.parse(un) };
+  } catch(e){
+    return { ok:false, err: e.message, raw: t };
+  }
+}
+
+/* pretty print */
+function beautify(obj){
+  return JSON.stringify(obj, null, 4);
+}
+function minify(obj){
+  return JSON.stringify(obj);
+}
+
+/* native syntax highlight (very lightweight) */
+function highlightJson(jsonStr){
+  // escape HTML
+  let s = jsonStr.replace(/&/g, '&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  // tokens: keys, strings, numbers, booleans, null
+  // key: "key":  => color key differently
+  s = s.replace(/"(.*?)"\s*:/g, (m, p1) => `<span class="tok-key">"${p1}"</span>:` );
+  // string values
+  s = s.replace(/:\s*"([^"]*)"/g, (m,p1)=> `: <span class="tok-str">"${p1}"</span>` );
+  // numbers
+  s = s.replace(/:\s*(-?\d+(\.\d+)?([eE][+-]?\d+)?)/g, (m,p1)=> `: <span class="tok-num">${p1}</span>` );
+  // booleans
+  s = s.replace(/\b(true|false)\b/g, (m)=> `<span class="tok-bool">${m}</span>`);
+  // null
+  s = s.replace(/\bnull\b/g, (m)=> `<span class="tok-null">${m}</span>`);
+  return s;
+}
+
+/* build collapsible tree */
+function buildTree(container, obj){
+  container.innerHTML = '';
+  const root = document.createElement('div');
+  root.className = 'node';
+  container.appendChild(root);
+
+  function appendNode(parent, key, value){
+    const wrap = document.createElement('div');
+    wrap.className = 'node-item';
+    if (typeof value === 'object' && value !== null){
+      // expandable
+      const toggle = document.createElement('span');
+      toggle.className = 'toggle';
+      toggle.textContent = '▸';
+      wrap.appendChild(toggle);
+
+      const keySpan = document.createElement('span');
+      keySpan.className = 'key';
+      keySpan.textContent = key !== null ? key + ':' : '';
+      wrap.appendChild(keySpan);
+
+      parent.appendChild(wrap);
+
+      const childWrap = document.createElement('div');
+      childWrap.style.marginLeft = '18px';
+      childWrap.className = 'child hidden';
+      parent.appendChild(childWrap);
+
+      toggle.addEventListener('click', ()=>{
+        const hidden = childWrap.classList.contains('hidden');
+        if (hidden){
+          toggle.textContent = '▾';
+          childWrap.classList.remove('hidden');
+        } else {
+          toggle.textContent = '▸';
+          childWrap.classList.add('hidden');
+        }
+      });
+
+      // For arrays, iterate by index
+      if (Array.isArray(value)){
+        value.forEach((v, idx)=> appendNode(childWrap, '['+idx+']', v));
+      } else {
+        Object.keys(value).forEach(k => appendNode(childWrap, k, value[k]));
+      }
+    } else {
+      // leaf
+      wrap.className = 'leaf';
+      const emptyToggle = document.createElement('span');
+      emptyToggle.className = 'toggle';
+      emptyToggle.textContent = '';
+      wrap.appendChild(emptyToggle);
+
+      const keySpan = document.createElement('span');
+      keySpan.className = 'key';
+      keySpan.textContent = key !== null ? key + ':' : '';
+      wrap.appendChild(keySpan);
+
+      const valSpan = document.createElement('span');
+      valSpan.className = 'val';
+      valSpan.textContent = String(value);
+      wrap.appendChild(valSpan);
+
+      parent.appendChild(wrap);
+    }
+  }
+
+  appendNode(root, null, obj);
+}
+
+/* file helpers */
+function downloadText(filename, text){
+  const a = document.createElement('a');
+  const blob = new Blob([text], {type: 'application/json'});
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+
+/* copy */
+async function copyToClipboard(text){
+  try {
+    await navigator.clipboard.writeText(text);
+    statusEl.textContent = 'Copied to clipboard';
+    setTimeout(()=> statusEl.textContent = '', 2000);
+  } catch (e){
+    statusEl.textContent = 'Copy failed (browser?)';
+  }
+}
+
+/* parse and show based on output mode */
+function renderOutputFromObj(obj){
+  const mode = outMode.value;
+  treeEl.classList.toggle('hidden', mode !== 'tree');
+
+  if (mode === 'beauty'){
+    outputEl.innerHTML = beautify(obj);
+    treeEl.classList.add('hidden');
+  } else if (mode === 'minify'){
+    outputEl.innerHTML = minify(obj);
+    treeEl.classList.add('hidden');
+  } else if (mode === 'syntax'){
+    const txt = beautify(obj);
+    outputEl.innerHTML = highlightJson(txt);
+    treeEl.classList.add('hidden');
+  } else if (mode === 'tree'){
+    outputEl.innerHTML = '';
+    buildTree(treeEl, obj);
+    treeEl.classList.remove('hidden');
+  }
+}
+
+/* -------------- events -------------- */
+document.getElementById('btnToggleTheme').addEventListener('click', ()=>{
+  const cur = document.body.getAttribute('data-theme') === 'light';
+  setTheme(!cur);
+});
+
+document.getElementById('btnBeaut').addEventListener('click', ()=>{
+  try {
+    const p = tryParseJsonLoose(inputEl.value);
+    if (!p.ok) throw new Error(p.err || 'Invalid JSON');
+    outputEl.innerHTML = beautify(p.obj);
+    treeEl.classList.add('hidden');
+    outMode.value = 'beauty';
+  } catch(e){
+    outputEl.textContent = '❌ ' + (e.message || e);
+  }
+});
+
+document.getElementById('btnMinify').addEventListener('click', ()=>{
+  try {
+    const p = tryParseJsonLoose(inputEl.value);
+    if (!p.ok) throw new Error(p.err || 'Invalid JSON');
+    outputEl.innerHTML = minify(p.obj);
+    treeEl.classList.add('hidden');
+    outMode.value = 'minify';
+  } catch(e){
+    outputEl.textContent = '❌ ' + (e.message || e);
+  }
+});
+
+document.getElementById('btnUnescape').addEventListener('click', ()=>{
+  try {
+    // Unescape and parse again
+    let t = inputEl.value.trim();
+    // if it looks like JSON string (starts with { or [ ) just try to parse
+    // otherwise attempt to remove escaping first
+    let result;
+    try { result = JSON.parse(t); }
+    catch {
+      // try remove escapes
+      let un = t.replace(/\\"/g, '"').replace(/\\n/g, '\n').replace(/\\r/g, '\r').replace(/\\\\/g, '\\');
+      // if wrapped in quotes remove first/last
+      if ((un.startsWith('"') && un.endsWith('"')) || (un.startsWith("'") && un.endsWith("'"))){
+        un = un.slice(1,-1);
+      }
+      result = JSON.parse(un);
+    }
+    inputEl.value = JSON.stringify(result, null, 4);
+    outputEl.textContent = JSON.stringify(result, null, 4);
+    treeEl.classList.add('hidden');
+    outMode.value = 'beauty';
+  } catch(e){
+    outputEl.textContent = '❌ Unescape/parse failed: ' + (e.message || e);
+  }
+});
+
+document.getElementById('btnParse').addEventListener('click', ()=>{
+  try {
+    const p = tryParseJsonLoose(inputEl.value);
+    if (!p.ok) throw new Error(p.err || 'Invalid JSON');
+    renderOutputFromObj(p.obj);
+    statusEl.textContent = 'Parsed OK';
+    setTimeout(()=> statusEl.textContent = '', 1500);
+  } catch(e){
+    outputEl.textContent = '❌ ' + (e.message || e);
+  }
+});
+
+document.getElementById('btnCopy').addEventListener('click', async ()=>{
+  const mode = outMode.value;
+  if (mode === 'tree'){
+    // copy beautified form
+    const parse = tryParseJsonLoose(inputEl.value);
+    if (!parse.ok) return outputEl.textContent = '❌ Cannot copy: invalid JSON';
+    await copyToClipboard(JSON.stringify(parse.obj, null, 4));
+  } else {
+    await copyToClipboard(outputEl.innerText || outputEl.textContent);
+  }
+});
+
+document.getElementById('btnDownload').addEventListener('click', ()=>{
+  const parse = tryParseJsonLoose(inputEl.value);
+  if (!parse.ok){
+    // try download output raw
+    const txt = outputEl.innerText || outputEl.textContent;
+    downloadText('output.json', txt);
+    return;
+  }
+  downloadText('output.json', JSON.stringify(parse.obj, null, 4));
+});
+
+document.getElementById('btnClear').addEventListener('click', ()=>{
+  inputEl.value = '';
+  outputEl.textContent = '';
+  treeEl.innerHTML = '';
+  treeEl.classList.add('hidden');
+  statusEl.textContent = 'Cleared';
+  setTimeout(()=> statusEl.textContent = '', 1200);
+});
+
+/* drag & drop */
+inputEl.addEventListener('dragover', e => { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; });
+inputEl.addEventListener('drop', async e => {
+  e.preventDefault();
+  const f = e.dataTransfer.files && e.dataTransfer.files[0];
+  if (!f) return;
+  const text = await f.text();
+  inputEl.value = text;
+  // auto parse
+  document.getElementById('btnParse').click();
+});
+
+/* file input */
+document.getElementById('fileInput').addEventListener('change', async (ev)=>{
+  const f = ev.target.files[0];
+  if (!f) return;
+  const txt = await f.text();
+  inputEl.value = txt;
+  document.getElementById('btnParse').click();
+});
+
+/* Load uploaded server file (from this session) */
+document.getElementById('btnLoadUploaded').addEventListener('click', async ()=>{
+  statusEl.textContent = 'Fetching uploaded file...';
+  try {
+    const res = await fetch(uploadedFileUrl);
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const txt = await res.text();
+    inputEl.value = txt;
+    document.getElementById('btnParse').click();
+    statusEl.textContent = 'Loaded uploaded file';
+  } catch (e){
+    statusEl.innerHTML = '<span class="danger">Failed to load uploaded file: ' + (e.message || e) + '</span>';
+  } finally {
+    setTimeout(()=> statusEl.textContent = '', 3000);
+  }
+});
+
+/* auto-format on paste */
+inputEl.addEventListener('paste', async (e)=>{
+  // delay to let text appear
+  setTimeout(()=>{
+    try {
+      const p = tryParseJsonLoose(inputEl.value);
+      if (p.ok){
+        inputEl.value = JSON.stringify(p.obj, null, 4);
+        statusEl.textContent = 'Auto-formatted pasted JSON';
+        setTimeout(()=> statusEl.textContent = '', 1200);
+      }
+    } catch {}
+  }, 50);
+});
+
+/* keyboard shortcut: Ctrl+Enter => parse */
+inputEl.addEventListener('keydown', e=>{
+  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter'){
+    document.getElementById('btnParse').click();
+  }
+});
+
+/* change output mode */
+outMode.addEventListener('change', ()=>{
+  try {
+    const p = tryParseJsonLoose(inputEl.value);
+    if (!p.ok) return;
+    renderOutputFromObj(p.obj);
+  } catch(e){}
+});
+
+/* initial sample (optional) */
+// inputEl.value = '{"hello": "world"}';
+// document.getElementById('btnParse').click();
+
+</script>
+</body>
+</html>
